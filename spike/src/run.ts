@@ -1,8 +1,9 @@
-import { appendFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { MAX_AUDIO_BYTES, SUPPORTED_EXTENSIONS, mimeTypeFor } from "./audio.ts";
+import { findClips } from "./clips.ts";
 import { EntryDraftSchema, type EntryDraft } from "./contract.ts";
 import { GeminiError, callGeminiWithRetry, type GeminiUsage } from "./gemini.ts";
 import { reviewDraft } from "./rules.ts";
@@ -106,21 +107,6 @@ function readOptions(): { options: Options; targets: string[] } {
     },
     targets: positionals.length > 0 ? positionals : [join(SPIKE_DIR, "clips")],
   };
-}
-
-async function findClips(targets: readonly string[]): Promise<string[]> {
-  const clips: string[] = [];
-  for (const target of targets) {
-    const info = await stat(target).catch(() => undefined);
-    if (!info) console.warn(`not found: ${target}`);
-    else if (info.isDirectory()) {
-      for (const name of (await readdir(target)).sort()) {
-        if (!name.startsWith(".") && mimeTypeFor(name)) clips.push(join(target, name));
-      }
-    } else if (mimeTypeFor(target)) clips.push(target);
-    else console.warn(`skipping ${target}: not a supported audio format`);
-  }
-  return clips;
 }
 
 function describeError(error: unknown): string {

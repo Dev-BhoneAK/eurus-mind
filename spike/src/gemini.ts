@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { RESPONSE_SCHEMA } from "./contract.ts";
 import { SYSTEM_INSTRUCTION, buildContextText, type CallContext } from "./prompt.ts";
+import { ProviderError, withRetry } from "./retry.ts";
 
 // Interactions API, the current Gemini surface. Output arrives in steps[] since the May 2026 revision.
 export const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -26,12 +27,10 @@ export interface GeminiResult {
   usage: GeminiUsage;
 }
 
-export class GeminiError extends Error {
-  readonly httpStatus: number | undefined;
+export class GeminiError extends ProviderError {
   constructor(message: string, httpStatus?: number) {
-    super(message);
+    super(message, httpStatus);
     this.name = "GeminiError";
-    this.httpStatus = httpStatus;
   }
 }
 
@@ -119,31 +118,11 @@ export async function callGemini(apiKey: string, call: GeminiCall): Promise<Gemi
   };
 }
 
-// Busy or briefly failing provider: worth another try. Anything else (bad request, bad key) is not.
-const RETRYABLE_STATUS = new Set([429, 500, 503, 504]);
-// Two retries at most, so a bad minute at the provider can't run up time or cost.
-export const RETRY_DELAYS_MS = [2_000, 5_000] as const;
-
-const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
-
 export async function callGeminiWithRetry(
   apiKey: string,
   call: GeminiCall,
-  sleep: (ms: number) => Promise<void> = wait,
+  sleep?: (ms: number) => Promise<void>,
 ): Promise<GeminiResult & { attempts: number }> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return { ...(await callGemini(apiKey, call)), attempts: attempt };
-    } catch (error) {
-      const retryable = error instanceof GeminiError && error.httpStatus !== undefined && RETRYABLE_STATUS.has(error.httpStatus);
-      const delay = RETRY_DELAYS_MS[attempt - 1];
-      if (!retryable || delay === undefined) {
-        if (error instanceof GeminiError && attempt > 1) {
-          throw new GeminiError(`${error.message} (after ${attempt} attempts)`, error.httpStatus);
-        }
-        throw error;
-      }
-      await sleep(delay);
-    }
-  }
+  const { value, attempts } = await withRetry(() => callGemini(apiKey, call), sleep);
+  return { ...value, attempts };
 }

@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { RESPONSE_SCHEMA } from "../src/contract.ts";
-import {
-  ENDPOINT,
-  GeminiError,
-  RETRY_DELAYS_MS,
-  buildRequestBody,
-  callGemini,
-  callGeminiWithRetry,
-  type GeminiCall,
-} from "../src/gemini.ts";
+import { ENDPOINT, GeminiError, buildRequestBody, callGemini, callGeminiWithRetry, type GeminiCall } from "../src/gemini.ts";
+import { RETRY_DELAYS_MS } from "../src/retry.ts";
 
 const KEY = "test-key-not-real-000000";
 const CALL: GeminiCall = {

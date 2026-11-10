@@ -10,6 +10,7 @@
     "spike": "node --env-file-if-exists=../.env src/run.ts",
     "score": "node src/score.ts",
     "transcribe": "node --env-file-if-exists=../.env src/transcribe.ts",
+    "evaluate": "node --env-file-if-exists=../.env src/evaluate.ts",
     "typecheck": "tsc -p .",
     "test": "node --test \"test/*.test.ts\""
   },

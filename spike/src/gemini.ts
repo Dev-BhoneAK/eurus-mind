@@ -77,11 +77,16 @@ function topLevelKeys(body: unknown): string {
 }
 
 export async function callGemini(apiKey: string, call: GeminiCall): Promise<GeminiResult> {
+  return postInteraction(apiKey, buildRequestBody(call));
+}
+
+// One Interactions API call with any request body: returns the model's text and token counts.
+export async function postInteraction(apiKey: string, requestBody: Record<string, unknown>): Promise<GeminiResult> {
   const response = await fetch(ENDPOINT, {
     method: "POST",
     // The key goes in a header, never the URL, so it can't leak through a logged URL.
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify(buildRequestBody(call)),
+    body: JSON.stringify(requestBody),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body: unknown = await response.json().catch(() => undefined);

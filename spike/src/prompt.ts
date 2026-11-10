@@ -17,13 +17,18 @@ Fill the JSON fields as follows.
 
 cleaned_text: what the speaker said, in the language and script they used. Remove fillers such as "um" and "uh" in any language, false starts and repeated words, and add punctuation. Do not translate, summarise, reorder or add anything. Write Burmese in Myanmar Unicode, never Zawgyi. If the audio has no speech, use an empty string.
 
-tags: one to three topics from the allowed list, the most important first.
+topic: the specific subject of the entry in one to three English words, such as "football", "rent", "back pain" or "visa renewal". Name it freely; it is not limited to the tag list. If the entry covers several subjects, name the main one. Empty string if there is no speech.
+
+tags: one to three topics from the allowed list, the most important first. Always choose from this list only, even when topic is something else.
 - money: spending, income, prices, debts, sending money home
 - feelings: emotions, mood, relationships, family
 - work: the job, shifts, the boss, colleagues
 - health: body, sleep, medicine, illness, exercise, eating well
 - ideas: plans, ideas, things to learn or try
 - other: only when nothing else fits
+
+A tag means the speaker talks about that area, not that they name a place, person or thing from it. "I paid 500 baht at the pharmacy" is money only; "the pharmacist said my cough needs a doctor" is health. "I had dinner with my sister, it cost 300" is money only, unless they say how they felt or what happened between them.
+Prefer one tag. Add a second or third only when the speaker spends a real part of the entry on that area, not a passing word.
 
 mood: the speaker's mood from 1 (very bad) to 5 (very good), 3 when neutral. null if there is no speech.
 

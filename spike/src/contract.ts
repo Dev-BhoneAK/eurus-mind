@@ -13,6 +13,9 @@ export const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 // tag gets dropped by the server rules instead of failing the whole entry.
 export const EntryDraftSchema = z.strictObject({
   cleaned_text: z.string(),
+  // Spike-only observation: what the model thinks the clip is about, in its own words.
+  // Never used for filing; tags below stay the fixed list.
+  topic: z.string(),
   tags: z.array(z.string()),
   mood: z.number().int().min(1).max(5).nullable(),
   expenses: z.array(
@@ -42,12 +45,13 @@ export const RESPONSE_SCHEMA = {
   type: "object",
   properties: {
     cleaned_text: { type: "string", description: "What was said, cleaned, in the spoken language." },
+    topic: { type: "string", description: "The specific subject in one to three English words, such as football or rent." },
     tags: {
       type: "array",
       items: { type: "string", enum: [...TAGS] },
       minItems: 1,
       maxItems: 3,
-      description: "Most important topic first.",
+      description: "Most important first. Usually one; extra tags only for areas the speaker really talks about.",
     },
     mood: { type: ["integer", "null"], minimum: 1, maximum: 5 },
     expenses: {
@@ -75,6 +79,6 @@ export const RESPONSE_SCHEMA = {
       additionalProperties: false,
     },
   },
-  required: ["cleaned_text", "tags", "mood", "expenses", "reminder"],
+  required: ["cleaned_text", "topic", "tags", "mood", "expenses", "reminder"],
   additionalProperties: false,
 } as const;

@@ -1,6 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { PASS_MARK, SCORE_COLUMNS, parseCsv, scoreSheet } from "./scoresheet.ts";
+import { PASS_MARK, parseCsv, scoreSheet } from "./scoresheet.ts";
 
 // Usage: npm run score [-- path/to/score sheet.csv]   (default: the newest sheet in spike/out)
 const outDir = resolve(import.meta.dirname, "..", "out");
@@ -28,9 +28,8 @@ const score = scoreSheet(rows);
 const models = [...new Set(rows.slice(1).map((row) => row[1] ?? "").filter(Boolean))];
 
 console.log(`${path}\n${score.clips} clip(s) · model ${models.join(", ") || "unknown"}\n`);
-for (const column of SCORE_COLUMNS) {
-  const { right, wrong } = score.columns[column];
-  console.log(`${column.padEnd(14)} ${percent(right, wrong)}`);
+for (const { name, right, wrong } of score.columns) {
+  console.log(`${name.padEnd(14)} ${percent(right, wrong)}`);
 }
 console.log(`${"overall".padEnd(14)} ${percent(score.right, score.wrong)}`);
 

@@ -7,7 +7,7 @@ const NOW = new Date("2026-11-06T07:05:00Z"); // 14:05 on a Friday in Bangkok
 const CTX = { now: NOW, timezone: "Asia/Bangkok" };
 
 function draft(overrides: Partial<EntryDraft> = {}): EntryDraft {
-  return { cleaned_text: "text", tags: ["money"], mood: 3, expenses: [], reminder: null, ...overrides };
+  return { cleaned_text: "text", topic: "rent", tags: ["money"], mood: 3, expenses: [], reminder: null, ...overrides };
 }
 
 function reminder(fire_at_local: string, confidence = 0.9): EntryDraft["reminder"] {

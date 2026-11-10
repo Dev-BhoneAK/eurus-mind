@@ -7,6 +7,7 @@ import { EntryDraftSchema, type EntryDraft } from "./contract.ts";
 import { GeminiError, callGeminiWithRetry, type GeminiUsage } from "./gemini.ts";
 import { reviewDraft } from "./rules.ts";
 import { HEADER, sheetRow, toCsv, type Failure } from "./scoresheet.ts";
+import { printable } from "./terminal.ts";
 import { localNow } from "./time.ts";
 
 // The cheapest stable model is the default: it ships if it gets 90%+ of clips right.
@@ -23,6 +24,7 @@ Sends each clip to Gemini once and prints the JSON. Default folder: spike/clips.
   --tz <zone>         IANA timezone (default: this computer's)
   --keyterms <list>   comma-separated words that may come up, such as names and places
   --thinking <level>  thinking level passed to Gemini, e.g. low
+  --brief             print only topic and tags, never transcripts (the sheet still has everything)
 `;
 
 interface Options {
@@ -32,6 +34,7 @@ interface Options {
   languageHint: string | undefined;
   keyterms: string[];
   thinkingLevel: string | undefined;
+  brief: boolean;
 }
 
 interface ClipResult {
@@ -67,6 +70,7 @@ function readOptions(): { options: Options; targets: string[] } {
         tz: { type: "string" },
         keyterms: { type: "string" },
         thinking: { type: "string" },
+        brief: { type: "boolean", default: false },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -98,6 +102,7 @@ function readOptions(): { options: Options; targets: string[] } {
       languageHint: values.lang,
       keyterms: (values.keyterms ?? "").split(",").map((term) => term.trim()).filter(Boolean),
       thinkingLevel: values.thinking,
+      brief: values.brief,
     },
     targets: positionals.length > 0 ? positionals : [join(SPIKE_DIR, "clips")],
   };
@@ -175,6 +180,18 @@ async function processClip(path: string, options: Options): Promise<ClipResult> 
   return { ...result, draft: draft.data, tags: review.tags, lead_tag: review.leadTag, notes: review.notes };
 }
 
+// Brief mode exists so a run can be shared (or run by an assistant) without showing diary text.
+// Errors print their message only: on a bad answer, the raw output is the transcript.
+function printBrief(r: ClipResult): void {
+  if (r.error) {
+    const firstLine = printable(r.error.split("\n")[0] ?? "");
+    console.log(`${r.clip.padEnd(10)} ${r.failure === "no-answer" ? "NO ANSWER (not scored)" : "FAILED"}: ${firstLine}`);
+    return;
+  }
+  const topic = printable(r.draft?.topic || "(none)");
+  console.log(`${r.clip.padEnd(10)} topic: ${topic.padEnd(28)} tags: ${(r.tags ?? []).join(", ")}`);
+}
+
 function printResult(r: ClipResult): void {
   console.log(`\n=== ${r.clip} (${r.mime_type}, ${Math.round(r.bytes / 1024)} KB) ===`);
   const facts = [r.model];
@@ -186,14 +203,17 @@ function printResult(r: ClipResult): void {
   }
   console.log(facts.join(" · "));
 
+  // Line by line through printable(): keeps multi-line errors readable without passing control characters.
+  const printLines = (text: string): void => text.split("\n").forEach((line) => console.log(printable(line)));
   if (r.error) {
-    console.log(`${r.failure === "no-answer" ? "NO ANSWER (not scored)" : "FAILED"}: ${r.error}`);
-    if (r.raw !== undefined) console.log(`raw output:\n${r.raw}`);
+    printLines(`${r.failure === "no-answer" ? "NO ANSWER (not scored)" : "FAILED"}: ${r.error}`);
+    if (r.raw !== undefined) printLines(`raw output:\n${r.raw}`);
     return;
   }
+  // JSON.stringify already escapes control characters.
   console.log(JSON.stringify(r.draft, null, 2));
-  console.log(`lead tag: ${r.lead_tag}`);
-  for (const note of r.notes ?? []) console.log(`note: ${note}`);
+  console.log(`topic (observation only): ${printable(r.draft?.topic || "(none)")} · lead tag: ${r.lead_tag}`);
+  for (const note of r.notes ?? []) console.log(`note: ${printable(note)}`);
 }
 
 function median(values: number[]): number | undefined {
@@ -220,7 +240,8 @@ console.log(`${clips.length} clip(s) · model ${options.model} · timezone ${opt
 const results: ClipResult[] = [];
 for (const clip of clips) {
   const result = await processClip(clip, options);
-  printResult(result);
+  if (options.brief) printBrief(result);
+  else printResult(result);
   results.push(result);
   await appendFile(outFile, `${JSON.stringify(result)}\n`);
 }
@@ -230,6 +251,9 @@ const unanswered = results.filter((r) => r.failure === "no-answer").length;
 const retried = results.filter((r) => (r.attempts ?? 1) > 1).length;
 const typical = median(results.flatMap((r) => (r.ms === undefined || r.error ? [] : [r.ms])));
 console.log(`\n${passed.length} of ${results.length} clip(s) gave valid JSON.`);
+// How many tags each entry got: the number to watch when tuning against over-tagging.
+const tagCounts = [1, 2, 3].map((n) => `${n} tag: ${passed.filter((r) => r.tags?.length === n).length}`);
+console.log(`Tags per clip: ${tagCounts.join(" · ")}`);
 if (retried > 0) console.log(`${retried} clip(s) needed a retry because Gemini was busy or failing.`);
 if (unanswered > 0) console.log(`${unanswered} clip(s) got no answer; they are not scored. Re-run them later.`);
 if (typical !== undefined) console.log(`Median round trip: ${(typical / 1000).toFixed(1)} s (includes any retry waits).`);

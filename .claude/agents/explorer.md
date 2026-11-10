@@ -3,6 +3,7 @@ name: explorer
 description: Answers "where is X" and "how does Y work here" by searching the codebase. Use for any question that would otherwise mean reading several files.
 tools: Read, Grep, Glob
 model: haiku
+effort: medium
 maxTurns: 10
 ---
 

@@ -27,6 +27,7 @@ spike/out/
 
 # Claude Code personal settings
 .claude/settings.local.json
+.claude/hooks/state/
 
 # Dependencies
 node_modules/

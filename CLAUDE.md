@@ -57,6 +57,15 @@ Match it against `docs/prd.md` §11. For code changes specifically: typecheck pa
 - Only the skill runs `security-gate.sh record`, as its final step after a genuine PASS. Never write the pass marker any other way.
 - New security rules go in `.claude/skills/security-gate/SKILL.md` (project rules) or `checklist.md` (general checks).
 
+## Model routing (saves tokens)
+
+- Every agent in `.claude/agents/` carries its own `model:` and `effort:` in frontmatter. `code-reviewer` and `security-reviewer` are judgment roles and run on Sonnet at `effort: high`; `explorer` is a lookup role and runs on Haiku at `effort: medium`.
+- Escalation is automatic: `.claude/hooks/agent-router.py` (a `PreToolUse` hook on the `Agent` tool) counts calls per agent type + task description, ignoring retry words (retry, fix, again, v2, etc.). The 2nd attempt at the same task runs the agent's own model at `xhigh` effort; the 3rd switches to Opus. If Opus fails too, do that part yourself — never rerun the whole task a 4th time.
+- Reuse the same task description when retrying so the hook can count it.
+- No agent runs above `xhigh` effort unless its description carries `[max]`.
+- Forks are blocked by the same hook (a fork copies this whole conversation into the agent) — spawn a fresh agent with a short, self-contained brief instead.
+- `.claude/hooks/state/agent-log.tsv` logs every agent call (time, type, model, effort, description); it's gitignored.
+
 ## Style
 
 - TypeScript strict, no `any`. Validate external input (API payloads, model output) with zod.

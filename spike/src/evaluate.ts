@@ -1,14 +1,15 @@
-import { appendFile, mkdir, readFile, readdir } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SUPPORTED_EXTENSIONS, mimeTypeFor } from "./audio.ts";
 import { characterErrorRate, type CharErrorRate } from "./cer.ts";
-import { findClips } from "./clips.ts";
+import { answerKeyPathFor, findClips } from "./clips.ts";
 import { EntryDraftSchema } from "./contract.ts";
 import { requestCorrections } from "./correction.ts";
 import { applyEdits } from "./edits.ts";
 import { SCRIBE_MODEL, transcribeWithScribeRetry } from "./elevenlabs.ts";
 import { callGeminiWithRetry } from "./gemini.ts";
+import { loadScribeCache } from "./scribe-cache.ts";
 import { printable } from "./terminal.ts";
 
 const SPIKE_DIR = resolve(import.meta.dirname, "..");
@@ -92,26 +93,7 @@ function readOptions(): Options {
   }
 }
 
-const referencePathFor = (clip: string): string => join(dirname(clip), `${basename(clip, extname(clip))}.txt`);
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
-
-// The latest `npm run transcribe` results, by clip name: the drafts the answer keys were made from.
-async function loadScribeCache(): Promise<Map<string, { text: string; ms: number | undefined }>> {
-  const outDir = join(SPIKE_DIR, "out");
-  const latest = (await readdir(outDir).catch(() => [] as string[])).filter((n) => n.startsWith("scribe-")).sort().at(-1);
-  const cache = new Map<string, { text: string; ms: number | undefined }>();
-  if (!latest) return cache;
-  for (const line of (await readFile(join(outDir, latest), "utf8")).split("\n")) {
-    if (!line.trim()) continue;
-    const record: unknown = JSON.parse(line);
-    if (record && typeof record === "object" && "clip" in record && "text" in record) {
-      const { clip, text } = record as { clip: unknown; text: unknown };
-      const ms = "ms" in record && typeof record.ms === "number" ? record.ms : undefined;
-      if (typeof clip === "string" && typeof text === "string") cache.set(clip, { text, ms });
-    }
-  }
-  return cache;
-}
 
 async function timed(produce: () => Promise<Omit<PipelineRun, "ms">>, extraMs = 0): Promise<PipelineRun> {
   const started = performance.now();
@@ -247,7 +229,7 @@ if (clips.length === 0) fail(`No audio clips found in ${options.targets.join(", 
 const withKey: Array<{ clip: string; reference: string }> = [];
 const missing: string[] = [];
 for (const clip of clips) {
-  const reference = await readFile(referencePathFor(clip), "utf8").catch(() => undefined);
+  const reference = await readFile(answerKeyPathFor(clip), "utf8").catch(() => undefined);
   if (reference === undefined) missing.push(basename(clip));
   else withKey.push({ clip, reference });
 }
@@ -255,8 +237,8 @@ if (withKey.length === 0) {
   fail("No answer keys yet. When a draft is corrected, rename it from N.draft.txt to N.txt next to the audio.");
 }
 
-const cache = await loadScribeCache();
 const outDir = join(SPIKE_DIR, "out");
+const cache = await loadScribeCache(outDir);
 await mkdir(outDir, { recursive: true });
 // Full results include all transcripts, so they go to spike/out/, which git ignores.
 const outFile = join(outDir, `evaluate-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`);

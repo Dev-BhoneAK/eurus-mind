@@ -81,13 +81,13 @@ export async function callGemini(apiKey: string, call: GeminiCall): Promise<Gemi
 }
 
 // One Interactions API call with any request body: returns the model's text and token counts.
-export async function postInteraction(apiKey: string, requestBody: Record<string, unknown>): Promise<GeminiResult> {
+export async function postInteraction(apiKey: string, requestBody: Record<string, unknown>, timeoutMs = TIMEOUT_MS): Promise<GeminiResult> {
   const response = await fetch(ENDPOINT, {
     method: "POST",
     // The key goes in a header, never the URL, so it can't leak through a logged URL.
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify(requestBody),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const body: unknown = await response.json().catch(() => undefined);
 

@@ -52,6 +52,12 @@ test("a language code is sent only when given", () => {
   assert.equal(buildScribeForm({ ...CALL, languageCode: "mya" }).get("language_code"), "mya");
 });
 
+test("keyterms go one form field each, cleaned, and only when given", () => {
+  const form = buildScribeForm({ ...CALL, keyterms: ["Iraola", " Mac   Allister ", "bad<term>", "iraola"] });
+  assert.deepEqual(form.getAll("keyterms"), ["Iraola", "Mac Allister", "bad term"]);
+  assert.deepEqual(buildScribeForm(CALL).getAll("keyterms"), []);
+});
+
 test("the API key goes only in the header", async () => {
   const fetchMock = respondInTurn([200, OK_BODY]);
   await transcribeWithScribe(KEY, CALL);

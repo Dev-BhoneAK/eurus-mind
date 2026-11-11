@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ProviderError, withRetry } from "./retry.ts";
+import { cleanTerms } from "./vocabulary.ts";
 
 // ElevenLabs Scribe, speech to text (elevenlabs.io/docs/api-reference/speech-to-text/convert).
 export const SCRIBE_ENDPOINT = "https://api.elevenlabs.io/v1/speech-to-text";
@@ -21,6 +22,8 @@ export interface ScribeCall {
   extension: string;
   /** ISO 639-1 or 639-3 code such as "mya"; leave out to let Scribe detect the language. */
   languageCode?: string | undefined;
+  /** Words to bias recognition toward, such as names and English terms. ElevenLabs charges 20% more. */
+  keyterms?: readonly string[] | undefined;
 }
 
 export interface ScribeWord {
@@ -47,6 +50,8 @@ export function buildScribeForm(call: ScribeCall): FormData {
   form.append("tag_audio_events", "false");
   form.append("timestamps_granularity", "word");
   if (call.languageCode) form.append("language_code", call.languageCode);
+  // A list field goes as one form field per item, the multipart convention for lists.
+  for (const term of cleanTerms(call.keyterms ?? [])) form.append("keyterms", term);
   return form;
 }
 

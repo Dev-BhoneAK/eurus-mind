@@ -82,3 +82,15 @@ export const RESPONSE_SCHEMA = {
   required: ["cleaned_text", "topic", "tags", "mood", "expenses", "reminder"],
   additionalProperties: false,
 } as const;
+
+// The two-step pipeline's filing step reads a finished transcript, so it fills every field but the
+// text. Being strict, the schema also rejects a filing that tries to rewrite the transcript.
+export const FilingSchema = EntryDraftSchema.omit({ cleaned_text: true });
+export type Filing = z.infer<typeof FilingSchema>;
+
+const { cleaned_text: _text, ...FILING_PROPERTIES } = RESPONSE_SCHEMA.properties;
+export const FILING_RESPONSE_SCHEMA = {
+  ...RESPONSE_SCHEMA,
+  properties: FILING_PROPERTIES,
+  required: RESPONSE_SCHEMA.required.filter((field) => field !== "cleaned_text"),
+};

@@ -34,9 +34,43 @@ test("numbers are never changed, whatever the kind", () => {
   assert.equal(rejectReason(DRAFT, edit("၉၀၀၀ ကုန်", "9000 ကုန်", "spelling"), LISTENED), undefined, "same number, other digits");
 });
 
-test("English words keep their English letters", () => {
-  assert.equal(rejectReason(DRAFT, edit("AI model", "အေအိုင် မော်ဒယ်", "misheard"), LISTENED), "changes English");
+test("English words are never removed, translated or spelt in Burmese", () => {
+  assert.equal(rejectReason(DRAFT, edit("AI model", "အေအိုင် မော်ဒယ်", "misheard"), LISTENED), "removes English");
   assert.equal(rejectReason(DRAFT, edit("AI model", "AI models", "spelling"), LISTENED), undefined);
+});
+
+test("a listening corrector may write a spoken English word in English letters, or swap a misheard one", () => {
+  const draft = "အခန်းထဲမှာ လပ်တော့ရှေ့ကို ထိုင်တယ်။ detail တွေပေးတယ်။";
+  assert.equal(rejectReason(draft, edit("လပ်တော့ရှေ့", "laptop ရှေ့", "wrong_script"), LISTENED), undefined);
+  assert.equal(rejectReason(draft, edit("detail တွေ", "data တွေ", "misheard"), LISTENED), undefined);
+  assert.equal(rejectReason(draft, edit("လပ်တော့ရှေ့", "laptop ရှေ့", "wrong_script"), TEXT_ONLY), "needs the audio");
+  assert.equal(rejectReason(draft, edit("detail", "summary", "spelling"), LISTENED), "changes English", "a spelling fix can't swap English words");
+});
+
+test("the first pipeline's rules can still be switched on, to reproduce its results", () => {
+  const draft = "အခန်းထဲမှာ လပ်တော့ရှေ့ကို ထိုင်တယ်။";
+  const first = { listened: true, strictEnglish: true, exactQuotes: true };
+  assert.equal(rejectReason(draft, edit("လပ်တော့ရှေ့", "laptop ရှေ့", "wrong_script"), first), "changes English");
+  assert.equal(rejectReason(draft, edit("လပ်တော့ ရှေ့", "laptop ရှေ့", "wrong_script"), first), "not found");
+});
+
+test("a quote off by a space or a slipped letter still finds its place", () => {
+  const draft = "ကျွန်တော် မနေ့ညက ဘောလုံးပွဲကြည့်ပြီး အိပ်တယ်။";
+  const result = applyEdits(draft, [edit("မနေ့ညကဘောလုံးပွဲကြည့်", "မနေ့ညက ဘောလုံးပွဲ ကြည့်", "misheard")], LISTENED);
+  assert.equal(result.accepted.length, 1);
+  assert.equal(result.nearMatches, 1);
+  assert.equal(result.accepted[0]?.from, "မနေ့ညက ဘောလုံးပွဲကြည့်", "the applied edit quotes the draft as it is");
+});
+
+test("Burmese marks stored in another order still match", () => {
+  // The draft has asat before the dot below (U+103A U+1037); the model quotes the NFC order.
+  const draft = "ဒီနေ့ ဆင့်တိုင်း သွားမယ်";
+  const quote = "ဆင့်တိုင်း";
+  assert.equal(applyEdits(draft, [edit(quote, "ဆင့်တိုင်းပဲ", "misheard")], LISTENED).accepted.length, 1);
+  assert.deepEqual(
+    applyEdits(draft, [edit(quote, "ဆင့်တိုင်းပဲ", "misheard")], { listened: true, exactQuotes: true }).dropped.map((d) => d.reason),
+    ["not found"],
+  );
 });
 
 test("a correction may remove a foreign script but never add one", () => {

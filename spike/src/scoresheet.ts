@@ -24,12 +24,12 @@ export interface SheetEntry {
   failure?: Failure | undefined;
 }
 
-function describeAmounts(draft: EntryDraft): string {
+export function describeAmounts(draft: EntryDraft): string {
   if (draft.expenses.length === 0) return "(none)";
   return draft.expenses.map((e) => `${e.amount} ${e.currency ?? "(no currency)"} ${e.label}`).join("; ");
 }
 
-function describeReminder(draft: EntryDraft): string {
+export function describeReminder(draft: EntryDraft): string {
   const r = draft.reminder;
   return r ? `${r.title} | ${r.fire_at_local} | ${r.repeat} | confidence ${r.confidence}` : "(none)";
 }

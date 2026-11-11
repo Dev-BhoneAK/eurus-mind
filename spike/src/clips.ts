@@ -1,6 +1,9 @@
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { mimeTypeFor } from "./audio.ts";
+
+/** A clip's answer key, the hand-corrected transcript: <clip>.txt next to the audio. */
+export const answerKeyPathFor = (clip: string): string => join(dirname(clip), `${basename(clip, extname(clip))}.txt`);
 
 // Natural order, so 2.m4a comes before 10.m4a.
 export function byClipName(a: string, b: string): number {

@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This repo is **documents only** — a PRD, architecture spec, tech-stack list, and a design system, plus four rendered mockups in `design/`. There is no `package.json`, no `src/`, no `supabase/`. Nothing here currently builds, lints, or tests. The Claude workflow is in place: path-scoped rules, hooks, agents and skills in `.claude/`, and the PR review in `.github/workflows/claude-review.yml`. `.mcp.json` waits for the Supabase dev project. Before writing any app code, scaffold per `docs/tech-stack.md` §2–4 (Expo app + Supabase project).
+This repo is documents (a PRD, architecture spec, tech-stack list and design system, plus four mockups in `design/`) and the finished **spike** in `spike/`: a Node 24 tool that runs the speech-to-text → correction → filing pipeline on voice clips and scores it against hand-made answer keys. There is no Expo app, no `src/`, no `supabase/` yet. The Claude workflow is in place: path-scoped rules, hooks, agents and skills in `.claude/`, and the PR review in `.github/workflows/claude-review.yml`. `.mcp.json` waits for the Supabase dev project.
 
-The first thing to build, before any UI or database work, is the **Gemini spike**: record on a phone, upload the file, one Gemini call, print the JSON. See `docs/architecture.md` §6 and `docs/tech-stack.md` §9.
+Phase 0 is closed. The pipeline is decided (ElevenLabs Scribe `scribe_v2`, Gemini correction as a checked edit list, Gemini filing; `docs/decisions/0001-speech-and-correction-stack.md`) and its result shape is frozen as `PipelineResultSchema` in `spike/src/contract.ts`. The spike stays as the evaluation harness: no pipeline change ships without a before/after on the answer keys. Next is scaffolding per `docs/tech-stack.md` §2–4 (Expo app + Supabase project). Settle how `process` returns (architecture §14) before writing the first Edge Function: the pipeline takes about 74 s, not the PRD's 10 s.
 
 ## What this is
 
@@ -42,7 +42,9 @@ If a request isn't in the V1 feature list (`docs/prd.md` §6) or is explicitly l
 
 ## Commands
 
-None yet — see "Current state" above. Once the Expo app is scaffolded, the project is expected to use `npm run typecheck`, `npm run lint`, `npm test`, and `npx supabase db push` for migrations (ask before running the last one), per `docs/ai-workflow.md` §3–4. Update this section once a real `package.json` exists with its actual script names.
+The spike (Node >= 24), from `spike/`: `npm run typecheck`, `npm test`, and the evaluation tools `npm run transcribe`, `evaluate`, `compare`, `two-step`. The tools call paid APIs (`two-step` costs about $0.035 per clip, `compare` several times that), so ask before running one. Never delete `spike/out/scribe-*.jsonl`: it is the only copy of the raw drafts the answer keys were made from.
+
+Once the Expo app is scaffolded, the project is expected to use `npm run typecheck`, `npm run lint`, `npm test`, and `npx supabase db push` for migrations (ask before running the last one), per `docs/ai-workflow.md` §3–4. Update this section once the app's `package.json` exists with its actual script names.
 
 ## Definition of done for any task
 

@@ -47,7 +47,11 @@ export interface EditPolicy {
 export const MAX_SPAN = 60; // longest `from`, including a neighbouring word added to make it unique
 export const MAX_SPELLING_CHANGE = 4; // a misspelt word differs by a few marks (သေး → သီး is 1)
 export const MAX_WORD_CHANGE = 12; // a misheard word or two, or a deleted filler (ဆုံးမ → ဆောင်းပါး is 7)
-export const MAX_TOTAL_CHANGE = 0.15; // share of the draft; beyond it the model rewrote rather than corrected
+// Share of the draft all edits together may change. A truly bad draft needs a heavy correction (an
+// 18%-wrong clip was correctly fixed by edits totalling over 15%), so the budget is generous, and
+// overflowing drops only the largest edits rather than all of them. See decision record 0001,
+// follow-up of 2026-11-16: in every recorded firing the old reject-all cap blocked a good correction.
+export const MAX_TOTAL_CHANGE = 0.35;
 
 const ZERO_WIDTH = /[​-‍⁠﻿]/gu;
 
@@ -156,11 +160,17 @@ export function applyEdits(draft: string, edits: readonly Edit[], policy: EditPo
     else kept.push(candidate);
   }
 
-  // Each edit may be small and still add up to a rewrite. Then none of them are trusted.
-  const totalChange = kept.reduce((sum, c) => sum + c.change, 0);
-  if (totalChange > MAX_TOTAL_CHANGE * [...base].length) {
-    const rejected = kept.map((c) => ({ edit: c.edit, reason: "rewrite rejected" as const }));
-    return { text: base, accepted: [], dropped: [...dropped, ...rejected], nearMatches: 0 };
+  // Over the budget, the largest edits go first: a sweeping change is less trustworthy than a small
+  // fix, and what remains must fit the budget so the model still can't rewrite the transcript.
+  const budget = MAX_TOTAL_CHANGE * [...base].length;
+  let totalChange = kept.reduce((sum, c) => sum + c.change, 0);
+  if (totalChange > budget) {
+    for (const candidate of [...kept].sort((a, b) => b.change - a.change)) {
+      if (totalChange <= budget) break;
+      kept.splice(kept.indexOf(candidate), 1);
+      dropped.push({ edit: candidate.edit, reason: "rewrite rejected" });
+      totalChange -= candidate.change;
+    }
   }
 
   let text = "";

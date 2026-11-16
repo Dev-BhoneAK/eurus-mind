@@ -104,12 +104,25 @@ test("of two overlapping edits, the first in the draft wins", () => {
   assert.ok(result.text.includes("သီးသန့်ကြည့်ရင်"));
 });
 
-test("many small edits that add up to a rewrite are all rejected", () => {
-  const draft = "ab cd ef gh ij kl mn op qr st";
-  const edits = ["ab", "cd", "ef", "gh", "ij"].map((w) => edit(w, "zz", "misheard"));
+test("edits over the total budget are dropped largest first until the rest fit", () => {
+  // Budget: 35% of 20 code points = 7. Changes: big → 7, aa → 2, bb → 2. All three together (11)
+  // are over budget; dropping the largest (7) leaves 4, which fits.
+  const draft = "big aa bb cc dd ee f";
+  const edits = [edit("big", "nnnnnnn", "misheard"), edit("aa", "zz", "misheard"), edit("bb", "yy", "misheard")];
   const result = applyEdits(draft, edits, LISTENED);
-  assert.ok(10 > MAX_TOTAL_CHANGE * [...draft].length, "test setup: the total change must exceed the cap");
-  assert.equal(result.text, draft);
-  assert.equal(result.accepted.length, 0);
-  assert.ok(result.dropped.every((d) => d.reason === "rewrite rejected"));
+  assert.ok(MAX_TOTAL_CHANGE * [...draft].length === 7, "test setup: the budget must be 7");
+  assert.equal(result.text, "big zz yy cc dd ee f", "the two small edits apply, the big one does not");
+  assert.deepEqual(result.accepted.map((e) => e.from), ["aa", "bb"]);
+  assert.deepEqual(result.dropped, [{ edit: edits[0], reason: "rewrite rejected" }]);
+});
+
+test("a rewrite made of many equal edits keeps only what fits the budget", () => {
+  const draft = "ab cd ef gh ij kl mn op qr st";
+  const edits = ["ab", "cd", "ef", "gh", "ij", "kl"].map((w) => edit(w, "zzz", "misheard"));
+  const result = applyEdits(draft, edits, LISTENED);
+  // Budget: 35% of 29 = 10.1. Each edit changes 3, so only 3 of the 6 fit.
+  assert.equal(result.accepted.length, 3);
+  assert.equal(result.dropped.filter((d) => d.reason === "rewrite rejected").length, 3);
+  const applied = result.accepted.reduce((sum) => sum + 3, 0);
+  assert.ok(applied <= MAX_TOTAL_CHANGE * [...draft].length, "what was applied fits the budget");
 });

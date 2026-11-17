@@ -3,6 +3,7 @@ name: security-reviewer
 description: Audits auth, RLS, secrets and quota enforcement. Use before any PR that touches src/api, supabase/ or billing.
 tools: Read, Grep, Glob
 model: sonnet
+effort: high
 ---
 
 Audit the changed code for:

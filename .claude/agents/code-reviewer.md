@@ -3,6 +3,7 @@ name: code-reviewer
 description: Reviews changed code against this project's architecture rules. Use proactively after any feature is implemented.
 tools: Read, Grep, Glob, Bash(git diff *)
 model: sonnet
+effort: high
 maxTurns: 20
 ---
 
